@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:xmpp_stone/xmpp_stone.dart';
 
+import '../../domain/entities/contact_entity.dart';
 import '../network/server_config.dart';
 
 enum XmppLoginResult { success, invalidCredentials, connectionError, timeout }
@@ -9,6 +10,31 @@ enum XmppLoginResult { success, invalidCredentials, connectionError, timeout }
 class XmppService {
   Connection? _connection;
   XmppAccountSettings? _account;
+  RosterManager? _rosterManager;
+
+  Stream<List<Buddy>>? get rosterStream => _rosterManager?.rosterStream;
+
+  List<ContactEntity> getRoster() {
+    if (_rosterManager == null) return [];
+    return _rosterManager!.getRoster().map(_buddyToContact).toList();
+  }
+
+  Future<void> addRosterContact(String jid, String name) async {
+    if (_rosterManager == null) return;
+    final buddy = Buddy(Jid.fromFullJid(jid));
+    buddy.name = name;
+    await _rosterManager!.addRosterItem(buddy);
+  }
+
+  ContactEntity _buddyToContact(Buddy buddy) {
+    final jid = buddy.jid?.userAtDomain ?? '';
+    final username = buddy.jid?.local ?? jid.split('@').first;
+    return ContactEntity(
+      jid: jid,
+      username: username,
+      displayName: buddy.name,
+    );
+  }
 
   Future<XmppLoginResult> login({
     required String username,
@@ -37,6 +63,7 @@ class XmppService {
     sub = _connection!.connectionStateStream.listen(
       (state) {
         if (state == XmppConnectionState.Ready) {
+          _rosterManager = RosterManager.getInstance(_connection!);
           sub.cancel();
           if (!completer.isCompleted) {
             completer.complete(XmppLoginResult.success);

@@ -28,6 +28,10 @@ class HomePage extends StatelessWidget {
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => context.go('/contacts'),
+        child: const Icon(Icons.contacts),
+      ),
       body: Center(
         child: Text('Welcome, $displayName'),
       ),
