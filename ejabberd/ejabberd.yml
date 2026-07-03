@@ -7,18 +7,15 @@ hosts:
 loglevel: info
 
 listen:
-  -
-    port: 5222
+  - port: 5222
     module: ejabberd_c2s
     max_stanza_size: 262144
     shaper: c2s_shaper
     access: c2s
-  -
-    port: 5269
+  - port: 5269
     module: ejabberd_s2s_in
     max_stanza_size: 524288
-  -
-    port: 5280
+  - port: 5280
     module: ejabberd_http
     request_handlers:
       "/admin": ejabberd_web_admin
@@ -52,19 +49,25 @@ access_rules:
 api_permissions:
   "admin access":
     who:
-      access:
-        allow:
-          acl: admin
-      oauth:
-        scope: "ejabberd:admin"
+      - access:
+          allow:
+            acl: admin
     what:
-      - "!*"
-  "public commands":
+      - "*"
+  "local access":
     who:
       ip: "127.0.0.1/8"
     what:
       - "status"
       - "connected_users_number"
+      - "register"
+  "docker access":
+    who:
+      ip: "172.16.0.0/12"
+    what:
+      - "status"
+      - "connected_users_number"
+      - "register"
 
 shaper:
   normal:
