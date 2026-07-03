@@ -11,6 +11,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
   AuthBloc(this._authRepository) : super(AuthInitial()) {
     on<RegisterSubmitted>(_onRegisterSubmitted);
+    on<LoginSubmitted>(_onLoginSubmitted);
     on<AuthReset>(_onAuthReset);
   }
 
@@ -20,6 +21,21 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     emit(AuthLoading());
     final result = await _authRepository.register(
+      username: event.username,
+      password: event.password,
+    );
+    result.fold(
+      (failure) => emit(AuthFailure(failure.message)),
+      (user) => emit(AuthSuccess(user)),
+    );
+  }
+
+  Future<void> _onLoginSubmitted(
+    LoginSubmitted event,
+    Emitter<AuthState> emit,
+  ) async {
+    emit(AuthLoading());
+    final result = await _authRepository.login(
       username: event.username,
       password: event.password,
     );

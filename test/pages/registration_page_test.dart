@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:chat_eleva/presentation/blocs/auth/auth_bloc.dart';
-import 'package:chat_eleva/presentation/blocs/auth/auth_event.dart';
 import 'package:chat_eleva/presentation/blocs/auth/auth_state.dart';
 import 'package:chat_eleva/presentation/pages/registration_page.dart';
 
@@ -21,10 +21,17 @@ void main() {
   });
 
   Widget createTestWidget() {
-    return MaterialApp(
-      home: BlocProvider<AuthBloc>.value(
-        value: mockAuthBloc,
-        child: const RegistrationPage(),
+    return BlocProvider<AuthBloc>.value(
+      value: mockAuthBloc,
+      child: MaterialApp.router(
+        routerConfig: GoRouter(
+          initialLocation: '/register',
+          routes: [
+            GoRoute(path: '/register', builder: (_, _) => const RegistrationPage()),
+            GoRoute(path: '/login', builder: (_, _) => const SizedBox()),
+            GoRoute(path: '/home', builder: (_, _) => const SizedBox()),
+          ],
+        ),
       ),
     );
   }
@@ -63,6 +70,13 @@ void main() {
         find.text('Password must be at least 8 characters'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('shows link to login page', (tester) async {
+      await tester.pumpWidget(createTestWidget());
+      await tester.pump();
+
+      expect(find.text("Already have an account? Log in"), findsOneWidget);
     });
   });
 }

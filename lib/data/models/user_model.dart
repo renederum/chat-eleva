@@ -15,9 +15,10 @@ class UserModel {
     required this.token,
   });
 
-  factory UserModel.fromEjabberdResponse(Map<String, dynamic> json) {
-    final username = json['user'] as String;
-    final host = json['host'] as String? ?? 'localhost';
+  factory UserModel.fromCredentials({
+    required String username,
+    required String host,
+  }) {
     return UserModel(
       id: '$username@$host',
       username: username,

@@ -20,4 +20,17 @@ class RegisterSubmitted extends AuthEvent {
   List<Object?> get props => [username, password];
 }
 
+class LoginSubmitted extends AuthEvent {
+  final String username;
+  final String password;
+
+  const LoginSubmitted({
+    required this.username,
+    required this.password,
+  });
+
+  @override
+  List<Object?> get props => [username, password];
+}
+
 class AuthReset extends AuthEvent {}

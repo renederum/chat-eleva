@@ -43,7 +43,8 @@ class _RegistrationPageState extends State<RegistrationPage> {
       body: BlocConsumer<AuthBloc, AuthState>(
         listener: (context, state) {
           if (state is AuthSuccess) {
-            context.go('/home');
+            context.read<AuthBloc>().add(AuthReset());
+            context.go('/login');
           }
         },
         builder: (context, state) {
@@ -96,6 +97,11 @@ class _RegistrationPageState extends State<RegistrationPage> {
                               ),
                             )
                             : const Text('Submit'),
+                  ),
+                  const SizedBox(height: 16),
+                  TextButton(
+                    onPressed: () => context.go('/login'),
+                    child: const Text("Already have an account? Log in"),
                   ),
                 ],
               ),

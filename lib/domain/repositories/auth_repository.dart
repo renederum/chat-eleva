@@ -25,4 +25,9 @@ abstract class AuthRepository {
     required String username,
     required String password,
   });
+
+  Future<Either<Failure, UserEntity>> login({
+    required String username,
+    required String password,
+  });
 }

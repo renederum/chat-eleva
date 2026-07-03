@@ -8,6 +8,7 @@ import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../presentation/blocs/auth/auth_bloc.dart';
 import '../network/server_config.dart';
+import '../xmpp/xmpp_service.dart';
 
 final getIt = GetIt.instance;
 
@@ -16,8 +17,7 @@ void setupDependencies() {
     BaseOptions(
       baseUrl: ServerConfig.baseUrl,
       headers: {
-        'Authorization':
-            'Basic ${base64Encode(utf8.encode('admin@localhost:admin'))}',
+        'Authorization': 'Basic ${base64Encode(utf8.encode('${ServerConfig.adminUsername}:${ServerConfig.adminPassword}'))}',
       },
     ),
   );
@@ -26,8 +26,12 @@ void setupDependencies() {
   getIt.registerLazySingleton<AuthRemoteDatasource>(
     () => AuthRemoteDatasource(dio),
   );
+  getIt.registerLazySingleton<XmppService>(() => XmppService());
   getIt.registerLazySingleton<AuthRepository>(
-    () => AuthRepositoryImpl(getIt<AuthRemoteDatasource>()),
+    () => AuthRepositoryImpl(
+      getIt<AuthRemoteDatasource>(),
+      getIt<XmppService>(),
+    ),
   );
   getIt.registerFactory<AuthBloc>(() => AuthBloc(getIt<AuthRepository>()));
 }

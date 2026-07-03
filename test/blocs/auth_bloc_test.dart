@@ -72,6 +72,94 @@ void main() {
     );
 
     blocTest<AuthBloc, AuthState>(
+      'emits [AuthLoading, AuthSuccess] when login succeeds',
+      setUp: () {
+        when(
+          () => mockRepository.login(
+            username: any(named: 'username'),
+            password: any(named: 'password'),
+          ),
+        ).thenAnswer((_) async => Right(testUser));
+      },
+      build: () => AuthBloc(mockRepository),
+      act: (bloc) => bloc.add(
+        const LoginSubmitted(
+          username: 'testuser',
+          password: 'password123',
+        ),
+      ),
+      expect: () => [isA<AuthLoading>(), isA<AuthSuccess>()],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'emits [AuthLoading, AuthFailure] when login fails with wrong password',
+      setUp: () {
+        when(
+          () => mockRepository.login(
+            username: any(named: 'username'),
+            password: any(named: 'password'),
+          ),
+        ).thenAnswer(
+          (_) async => Left(Failure('Invalid username or password')),
+        );
+      },
+      build: () => AuthBloc(mockRepository),
+      act: (bloc) => bloc.add(
+        const LoginSubmitted(
+          username: 'testuser',
+          password: 'wrongpass',
+        ),
+      ),
+      expect: () => [isA<AuthLoading>(), isA<AuthFailure>()],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'emits [AuthLoading, AuthFailure] when login fails with connection error',
+      setUp: () {
+        when(
+          () => mockRepository.login(
+            username: any(named: 'username'),
+            password: any(named: 'password'),
+          ),
+        ).thenAnswer(
+          (_) async => Left(
+            Failure('Could not connect to server. Is Docker running?'),
+          ),
+        );
+      },
+      build: () => AuthBloc(mockRepository),
+      act: (bloc) => bloc.add(
+        const LoginSubmitted(
+          username: 'testuser',
+          password: 'password123',
+        ),
+      ),
+      expect: () => [isA<AuthLoading>(), isA<AuthFailure>()],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'emits [AuthLoading, AuthFailure] when login times out',
+      setUp: () {
+        when(
+          () => mockRepository.login(
+            username: any(named: 'username'),
+            password: any(named: 'password'),
+          ),
+        ).thenAnswer(
+          (_) async => Left(Failure('Connection timed out. Please try again.')),
+        );
+      },
+      build: () => AuthBloc(mockRepository),
+      act: (bloc) => bloc.add(
+        const LoginSubmitted(
+          username: 'testuser',
+          password: 'password123',
+        ),
+      ),
+      expect: () => [isA<AuthLoading>(), isA<AuthFailure>()],
+    );
+
+    blocTest<AuthBloc, AuthState>(
       'emits AuthInitial on AuthReset',
       setUp: () {
         when(

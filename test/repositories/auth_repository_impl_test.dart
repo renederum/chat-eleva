@@ -1,24 +1,27 @@
-import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:chat_eleva/core/xmpp/xmpp_service.dart';
 import 'package:chat_eleva/data/datasources/auth_remote_datasource.dart';
 import 'package:chat_eleva/data/repositories/auth_repository_impl.dart';
-import 'package:chat_eleva/domain/entities/user_entity.dart';
 import 'package:chat_eleva/domain/repositories/auth_repository.dart';
 
 class MockDio extends Mock implements Dio {}
 
+class MockXmppService extends Mock implements XmppService {}
+
 void main() {
   late MockDio mockDio;
+  late MockXmppService mockXmppService;
   late AuthRemoteDatasource datasource;
   late AuthRepository repository;
 
   setUp(() {
     mockDio = MockDio();
+    mockXmppService = MockXmppService();
     datasource = AuthRemoteDatasource(mockDio);
-    repository = AuthRepositoryImpl(datasource);
+    repository = AuthRepositoryImpl(datasource, mockXmppService);
   });
 
   group('AuthRepositoryImpl', () {
