@@ -1,0 +1,21 @@
+services:
+  ejabberd:
+    image: ejabberd/ecs:latest
+    container_name: chat-eleva-ejabberd
+    ports:
+      - "5222:5222"
+      - "5269:5269"
+      - "5280:5280"
+    environment:
+      - ERLANG_COOKIE=ejabberd-cookie
+      - EJABBERD_ADMIN_USER=admin
+      - EJABBERD_ADMIN_PASSWORD=admin
+    volumes:
+      - ./ejabberd/ejabberd.yml:/home/ejabberd/conf/ejabberd.yml
+      - ejabberd_db:/home/ejabberd/database
+      - ejabberd_upload:/home/ejabberd/upload
+    restart: unless-stopped
+
+volumes:
+  ejabberd_db:
+  ejabberd_upload:
