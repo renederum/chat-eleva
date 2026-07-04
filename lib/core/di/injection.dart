@@ -5,10 +5,14 @@ import 'package:get_it/get_it.dart';
 
 import '../../data/datasources/auth_remote_datasource.dart';
 import '../../data/repositories/auth_repository_impl.dart';
+import '../../data/repositories/chat_repository_impl.dart';
 import '../../data/repositories/contacts_repository_impl.dart';
 import '../../domain/repositories/auth_repository.dart';
+import '../../domain/repositories/chat_repository.dart';
 import '../../domain/repositories/contacts_repository.dart';
 import '../../presentation/blocs/auth/auth_bloc.dart';
+import '../../presentation/blocs/chat/chat_bloc.dart';
+import '../../presentation/blocs/chat_list/chat_list_bloc.dart';
 import '../../presentation/blocs/contacts/contacts_bloc.dart';
 import '../network/server_config.dart';
 import '../xmpp/xmpp_service.dart';
@@ -43,5 +47,18 @@ void setupDependencies() {
   );
   getIt.registerFactory<ContactsBloc>(
     () => ContactsBloc(getIt<ContactsRepository>()),
+  );
+
+  getIt.registerLazySingleton<ChatRepository>(
+    () => ChatRepositoryImpl(getIt<XmppService>()),
+  );
+  getIt.registerFactory<ChatBloc>(
+    () => ChatBloc(getIt<ChatRepository>()),
+  );
+  getIt.registerFactory<ChatListBloc>(
+    () => ChatListBloc(
+      getIt<ContactsRepository>(),
+      getIt<ChatRepository>(),
+    ),
   );
 }

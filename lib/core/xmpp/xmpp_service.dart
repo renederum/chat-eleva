@@ -119,4 +119,23 @@ class XmppService {
   }
 
   bool get isConnected => _connection?.authenticated ?? false;
+
+  Stream<MessageStanza> get messageStream {
+    if (_connection == null) return const Stream.empty();
+    return _connection!.inStanzasStream
+        .where((s) => s is MessageStanza)
+        .cast<MessageStanza>();
+  }
+
+  void sendMessage(String toJid, String text) {
+    if (_connection == null) return;
+    final jid = Jid.fromFullJid(toJid);
+    MessageHandler.getInstance(_connection!).sendMessage(jid, text);
+  }
+
+  String? get currentUserJid {
+    final conn = _connection;
+    if (conn == null) return null;
+    return conn.fullJid.userAtDomain;
+  }
 }

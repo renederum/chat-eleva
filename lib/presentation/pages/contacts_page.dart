@@ -139,6 +139,7 @@ class _ContactsPageState extends State<ContactsPage> {
             ),
             title: Text(contact.displayName ?? contact.username),
             subtitle: Text(contact.jid),
+            onTap: () => context.go('/chat/${contact.jid}'),
           );
         },
       );

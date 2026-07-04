@@ -6,7 +6,10 @@ import 'package:go_router/go_router.dart';
 import 'core/di/injection.dart';
 import 'presentation/blocs/auth/auth_bloc.dart';
 import 'presentation/blocs/auth/auth_event.dart';
+import 'presentation/blocs/chat/chat_bloc.dart';
+import 'presentation/blocs/chat_list/chat_list_bloc.dart';
 import 'presentation/blocs/contacts/contacts_bloc.dart';
+import 'presentation/pages/chat_page.dart';
 import 'presentation/pages/contacts_page.dart';
 import 'presentation/pages/home_page.dart';
 import 'presentation/pages/login_page.dart';
@@ -17,12 +20,25 @@ final goRouter = GoRouter(
   routes: [
     GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
     GoRoute(path: '/register', builder: (_, _) => const RegistrationPage()),
-    GoRoute(path: '/home', builder: (_, _) => const HomePage()),
+    GoRoute(
+      path: '/home',
+      builder: (_, _) => BlocProvider(
+        create: (_) => getIt<ChatListBloc>(),
+        child: const HomePage(),
+      ),
+    ),
     GoRoute(
       path: '/contacts',
       builder: (_, _) => BlocProvider(
         create: (_) => getIt<ContactsBloc>(),
         child: const ContactsPage(),
+      ),
+    ),
+    GoRoute(
+      path: '/chat/:jid',
+      builder: (_, _) => BlocProvider(
+        create: (_) => getIt<ChatBloc>(),
+        child: const ChatPage(),
       ),
     ),
   ],
