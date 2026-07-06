@@ -4,9 +4,11 @@ import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../data/datasources/auth_remote_datasource.dart';
+import '../../data/datasources/local_message_datasource.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../data/repositories/chat_repository_impl.dart';
 import '../../data/repositories/contacts_repository_impl.dart';
+import '../../data/services/mam_sync_service.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../domain/repositories/chat_repository.dart';
 import '../../domain/repositories/contacts_repository.dart';
@@ -34,6 +36,9 @@ void setupDependencies() {
     () => AuthRemoteDatasource(dio),
   );
   getIt.registerLazySingleton<XmppService>(() => XmppService());
+  getIt.registerLazySingleton<LocalMessageDataSource>(
+    () => LocalMessageDataSource(),
+  );
   getIt.registerLazySingleton<AuthRepository>(
     () => AuthRepositoryImpl(
       getIt<AuthRemoteDatasource>(),
@@ -49,8 +54,18 @@ void setupDependencies() {
     () => ContactsBloc(getIt<ContactsRepository>()),
   );
 
+  getIt.registerLazySingleton<MamSyncService>(
+    () => MamSyncService(
+      getIt<XmppService>(),
+      getIt<LocalMessageDataSource>(),
+    ),
+  );
   getIt.registerLazySingleton<ChatRepository>(
-    () => ChatRepositoryImpl(getIt<XmppService>()),
+    () => ChatRepositoryImpl(
+      getIt<XmppService>(),
+      getIt<LocalMessageDataSource>(),
+      getIt<MamSyncService>(),
+    ),
   );
   getIt.registerFactory<ChatBloc>(
     () => ChatBloc(getIt<ChatRepository>()),

@@ -18,6 +18,13 @@ class LoadMessages extends ChatEvent {
   List<Object?> get props => [contactJid];
 }
 
+class LoadOlderMessages extends ChatEvent {
+  const LoadOlderMessages();
+
+  @override
+  List<Object?> get props => [];
+}
+
 class SendMessage extends ChatEvent {
   final String text;
 
@@ -25,6 +32,15 @@ class SendMessage extends ChatEvent {
 
   @override
   List<Object?> get props => [text];
+}
+
+class RetryMessage extends ChatEvent {
+  final String messageId;
+
+  const RetryMessage({required this.messageId});
+
+  @override
+  List<Object?> get props => [messageId];
 }
 
 class MessageReceived extends ChatEvent {

@@ -46,8 +46,8 @@ void main() {
           () => mockContactsRepository.getContacts(),
         ).thenAnswer((_) async => Right([testContact]));
         when(
-          () => mockChatRepository.getMessagesForContact(any()),
-        ).thenReturn([]);
+          () => mockChatRepository.getConversations(),
+        ).thenAnswer((_) async => []);
       },
       build: () => ChatListBloc(mockContactsRepository, mockChatRepository),
       act: (bloc) => bloc.add(LoadChats()),
@@ -56,7 +56,7 @@ void main() {
         isA<ChatListLoaded>().having(
           (s) => s.conversations.length,
           'conversations length',
-          1,
+          0,
         ),
       ],
     );
@@ -82,8 +82,23 @@ void main() {
       'updates conversation when MessageReceived',
       setUp: () {
         when(
-          () => mockChatRepository.getMessagesForContact(any()),
-        ).thenReturn([]);
+          () => mockContactsRepository.getContacts(),
+        ).thenAnswer((_) async => Right([testContact]));
+        when(
+          () => mockChatRepository.getConversations(),
+        ).thenAnswer((_) async => [
+          ConversationData(
+            partnerJid: 'alice@localhost',
+            lastMessage: MessageEntity(
+              id: '1',
+              fromJid: 'alice@localhost',
+              toJid: 'me@localhost',
+              body: 'Hi!',
+              timestamp: DateTime(2025, 1, 1),
+              isOutgoing: false,
+            ),
+          ),
+        ]);
       },
       build: () => ChatListBloc(mockContactsRepository, mockChatRepository),
       seed: () => ChatListLoaded(
@@ -92,18 +107,6 @@ void main() {
         ],
       ),
       act: (bloc) {
-        when(
-          () => mockChatRepository.getMessagesForContact(any()),
-        ).thenReturn([
-          MessageEntity(
-            id: '1',
-            fromJid: 'alice@localhost',
-            toJid: 'me@localhost',
-            body: 'Hi!',
-            timestamp: DateTime(2025, 1, 1),
-            isOutgoing: false,
-          ),
-        ]);
         bloc.add(
           MessageReceived(
             message: MessageEntity(

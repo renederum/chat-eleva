@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../domain/entities/message_entity.dart';
 import '../../../domain/repositories/chat_repository.dart';
 import 'chat_event.dart';
 import 'chat_state.dart';
@@ -10,10 +11,13 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
   final ChatRepository _chatRepository;
   StreamSubscription? _messageSub;
   String _contactJid = '';
+  static const int _pageSize = 20;
 
   ChatBloc(this._chatRepository) : super(ChatInitial()) {
     on<LoadMessages>(_onLoadMessages);
+    on<LoadOlderMessages>(_onLoadOlderMessages);
     on<SendMessage>(_onSendMessage);
+    on<RetryMessage>(_onRetryMessage);
     on<MessageReceived>(_onMessageReceived);
   }
 
@@ -23,16 +27,56 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     return super.close();
   }
 
-  void _onLoadMessages(LoadMessages event, Emitter<ChatState> emit) {
+  Future<void> _onLoadMessages(
+    LoadMessages event,
+    Emitter<ChatState> emit,
+  ) async {
     _contactJid = event.contactJid;
-    final messages = _chatRepository.getMessagesForContact(_contactJid);
-    emit(ChatLoaded(messages: messages, contactJid: _contactJid));
-    _messageSub?.cancel();
-    _messageSub = _chatRepository.messageStream.listen((message) {
-      if (message.fromJid == _contactJid || message.toJid == _contactJid) {
-        add(MessageReceived(message: message));
-      }
-    });
+    emit(ChatLoading());
+    try {
+      final messages = await _chatRepository.getMessagesForContact(
+        _contactJid,
+        limit: _pageSize,
+        offset: 0,
+      );
+      final hasMore = messages.length >= _pageSize;
+      emit(ChatLoaded(messages: messages, contactJid: _contactJid, hasMore: hasMore));
+      _messageSub?.cancel();
+      _messageSub = _chatRepository.messageStream.listen((message) {
+        if (message.fromJid == _contactJid || message.toJid == _contactJid) {
+          add(MessageReceived(message: message));
+        }
+      });
+      _chatRepository.syncHistoryForContact(_contactJid);
+    } catch (e) {
+      emit(ChatFailure('Failed to load messages: $e'));
+    }
+  }
+
+  Future<void> _onLoadOlderMessages(
+    LoadOlderMessages event,
+    Emitter<ChatState> emit,
+  ) async {
+    if (state is! ChatLoaded) return;
+    final loaded = state as ChatLoaded;
+    if (!loaded.hasMore || loaded.loadingOlder) return;
+    emit(loaded.copyWith(loadingOlder: true));
+    try {
+      final olderMessages = await _chatRepository.getMessagesForContact(
+        _contactJid,
+        limit: _pageSize,
+        offset: loaded.messages.length,
+      );
+      final hasMore = olderMessages.length >= _pageSize;
+      emit(ChatLoaded(
+        messages: [...olderMessages, ...loaded.messages],
+        contactJid: _contactJid,
+        hasMore: hasMore,
+        loadingOlder: false,
+      ));
+    } catch (e) {
+      emit(loaded.copyWith(loadingOlder: false));
+    }
   }
 
   Future<void> _onSendMessage(
@@ -50,17 +94,30 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     );
   }
 
+  Future<void> _onRetryMessage(
+    RetryMessage event,
+    Emitter<ChatState> emit,
+  ) async {
+    await _chatRepository.retryFailedMessages();
+  }
+
   void _onMessageReceived(
     MessageReceived event,
     Emitter<ChatState> emit,
   ) {
     if (state is ChatLoaded) {
       final loaded = state as ChatLoaded;
-      final messages = [
-        ...loaded.messages,
-        event.message,
-      ];
-      emit(ChatLoaded(messages: messages, contactJid: _contactJid));
+      final existingIndex = loaded.messages.indexWhere(
+        (m) => m.id == event.message.id,
+      );
+      final List<MessageEntity> messages;
+      if (existingIndex >= 0) {
+        messages = [...loaded.messages];
+        messages[existingIndex] = event.message;
+      } else {
+        messages = [...loaded.messages, event.message];
+      }
+      emit(ChatLoaded(messages: messages, contactJid: _contactJid, hasMore: loaded.hasMore));
     }
   }
 }

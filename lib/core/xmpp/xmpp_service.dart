@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:xmpp_stone/xmpp_stone.dart';
 
 import '../../domain/entities/contact_entity.dart';
+import '../../domain/entities/message_entity.dart';
 import '../network/server_config.dart';
 
 enum XmppLoginResult { success, invalidCredentials, connectionError, timeout }
@@ -131,6 +132,103 @@ class XmppService {
     if (_connection == null) return;
     final jid = Jid.fromFullJid(toJid);
     MessageHandler.getInstance(_connection!).sendMessage(jid, text);
+  }
+
+  bool get isMamAvailable {
+    if (_connection == null) return false;
+    return MessageArchiveManager.getInstance(_connection!).enabled;
+  }
+
+  void queryMamByTime({
+    DateTime? start,
+    DateTime? end,
+    String? jid,
+  }) {
+    if (_connection == null) return;
+    final jidObj = jid != null ? Jid.fromFullJid(jid) : null;
+    MessageArchiveManager.getInstance(_connection!).queryByTime(
+      start: start,
+      end: end,
+      jid: jidObj,
+    );
+  }
+
+  void queryMamById({
+    String? beforeId,
+    String? afterId,
+    String? jid,
+  }) {
+    if (_connection == null) return;
+    final jidObj = jid != null ? Jid.fromFullJid(jid) : null;
+    MessageArchiveManager.getInstance(_connection!).queryById(
+      beforeId: beforeId,
+      afterId: afterId,
+      jid: jidObj,
+    );
+  }
+
+  Stream<MessageEntity> get mamMessageStream {
+    if (_connection == null) return const Stream.empty();
+    return _connection!.inStanzasStream
+        .where((s) => s is MessageStanza)
+        .cast<MessageStanza>()
+        .where((s) => _isMamResult(s))
+        .map((s) => _parseMamMessage(s));
+  }
+
+  bool _isMamResult(MessageStanza stanza) {
+    return stanza.children.any((child) {
+      final xmlns = child.getAttribute('xmlns')?.value;
+      return child.name == 'result' && xmlns == 'urn:xmpp:mam:2';
+    });
+  }
+
+  MessageEntity _parseMamMessage(MessageStanza stanza) {
+    final result = stanza.children.firstWhere(
+      (c) => c.name == 'result',
+    );
+    final forwarded = result.children.firstWhere(
+      (c) => c.name == 'forwarded',
+      orElse: () => result,
+    );
+    final message = forwarded.children.firstWhere(
+      (c) => c.name == 'message',
+      orElse: () => stanza,
+    );
+
+    final from = message.getAttribute('from')?.value ??
+        stanza.fromJid?.userAtDomain ??
+        '';
+    final to = message.getAttribute('to')?.value ??
+        stanza.toJid?.userAtDomain ??
+        '';
+    final bodyEl = message.children.where((c) => c.name == 'body').firstOrNull;
+    final body = bodyEl?.textValue ?? '';
+    final stanzaId = stanza.id;
+
+    final delayEl =
+        forwarded.children.where((c) => c.name == 'delay').firstOrNull;
+    final stamp = delayEl?.getAttribute('stamp')?.value;
+    DateTime timestamp;
+    if (stamp != null) {
+      timestamp = DateTime.tryParse(stamp) ?? DateTime.now();
+    } else {
+      timestamp = DateTime.now();
+    }
+
+    final currentJid = currentUserJid ?? '';
+    final isOutgoing = from == currentJid;
+
+    return MessageEntity(
+      id: stanzaId ?? DateTime.now().millisecondsSinceEpoch.toString(),
+      stanzaId: stanzaId,
+      fromJid: from,
+      toJid: to,
+      body: body,
+      timestamp: timestamp,
+      isOutgoing: isOutgoing,
+      status: MessageStatus.sent,
+    );
   }
 
   String? get currentUserJid {

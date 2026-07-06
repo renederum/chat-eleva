@@ -25,6 +25,8 @@ void main() {
     mockChatRepository = MockChatRepository();
     when(() => mockChatRepository.messageStream)
         .thenAnswer((_) => const Stream.empty());
+    when(() => mockChatRepository.syncHistoryForContact(any()))
+        .thenAnswer((_) async {});
   });
 
   group('ChatBloc', () {
@@ -42,13 +44,14 @@ void main() {
       setUp: () {
         when(
           () => mockChatRepository.getMessagesForContact(any()),
-        ).thenReturn([]);
+        ).thenAnswer((_) async => []);
       },
       build: () => ChatBloc(mockChatRepository),
       act: (bloc) => bloc.add(
         const LoadMessages(contactJid: 'alice@localhost'),
       ),
       expect: () => [
+        isA<ChatLoading>(),
         isA<ChatLoaded>().having(
           (s) => s.contactJid,
           'contactJid',

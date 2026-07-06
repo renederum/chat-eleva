@@ -34,12 +34,12 @@ class ChatListBloc extends Bloc<ChatListEvent, ChatListState> {
     await result.fold(
       (failure) async =>
           emit(ChatListFailure('Failed to load contacts: ${failure.message}')),
-      (contacts) async {
+      (_) async {
         _messageSub?.cancel();
         _messageSub = _chatRepository.messageStream.listen((message) {
           add(MessageReceived(message: message));
         });
-        emit(_buildState(contacts));
+        await _emitConversations(emit);
       },
     );
   }
@@ -47,31 +47,25 @@ class ChatListBloc extends Bloc<ChatListEvent, ChatListState> {
   void _onMessageReceived(
     MessageReceived event,
     Emitter<ChatListState> emit,
-  ) {
-    if (state is ChatListLoaded) {
-      final loaded = state as ChatListLoaded;
-      final contacts =
-          loaded.conversations.map((c) => c.contact).toList();
-      emit(_buildState(contacts));
-    }
+  ) async {
+    await _emitConversations(emit);
   }
 
-  ChatListState _buildState(List<ContactEntity> contacts) {
-    final conversations = contacts.map((contact) {
-      final msg = _chatRepository.getMessagesForContact(contact.jid);
-      return Conversation(
-        contact: contact,
-        lastMessage: msg.isNotEmpty ? msg.last : null,
-      );
-    }).toList();
-
-    conversations.sort((a, b) {
-      if (a.lastMessage == null && b.lastMessage == null) return 0;
-      if (a.lastMessage == null) return 1;
-      if (b.lastMessage == null) return -1;
-      return b.lastMessage!.timestamp.compareTo(a.lastMessage!.timestamp);
+  Future<void> _emitConversations(Emitter<ChatListState> emit) async {
+    final conversations = await _chatRepository.getConversations();
+    final sorted = conversations..sort((a, b) {
+      return b.lastMessage.timestamp.compareTo(a.lastMessage.timestamp);
     });
-
-    return ChatListLoaded(conversations: conversations);
+    emit(ChatListLoaded(
+      conversations: sorted.map((c) {
+        return Conversation(
+          contact: ContactEntity(
+            jid: c.partnerJid,
+            username: c.partnerJid.split('@').first,
+          ),
+          lastMessage: c.lastMessage,
+        );
+      }).toList(),
+    ));
   }
 }

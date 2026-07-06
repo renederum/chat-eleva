@@ -12,10 +12,10 @@ services:
       - EJABBERD_ADMIN_PASSWORD=admin
     volumes:
       - ./ejabberd/ejabberd.yml:/home/ejabberd/conf/ejabberd.yml
-      - ejabberd_db:/home/ejabberd/database
+      - ejabberd_ddbb:/home/ejabberd/database
       - ejabberd_upload:/home/ejabberd/upload
     restart: unless-stopped
 
 volumes:
-  ejabberd_db:
+  ejabberd_ddbb:
   ejabberd_upload:

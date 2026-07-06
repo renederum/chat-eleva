@@ -13,5 +13,25 @@ abstract class ChatRepository {
 
   Stream<MessageEntity> get messageStream;
 
-  List<MessageEntity> getMessagesForContact(String jid);
+  Future<List<MessageEntity>> getMessagesForContact(
+    String jid, {
+    int limit = 50,
+    int offset = 0,
+  });
+
+  Future<List<ConversationData>> getConversations();
+
+  Future<void> retryFailedMessages();
+
+  Future<void> syncHistoryForContact(String jid);
+}
+
+class ConversationData {
+  final String partnerJid;
+  final MessageEntity lastMessage;
+
+  const ConversationData({
+    required this.partnerJid,
+    required this.lastMessage,
+  });
 }

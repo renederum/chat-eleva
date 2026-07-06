@@ -23,6 +23,18 @@ class _ChatPageState extends State<ChatPage> {
   String get _displayName => _jid.split('@').first;
 
   @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (_scrollController.position.pixels <= 100) {
+      context.read<ChatBloc>().add(const LoadOlderMessages());
+    }
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final jid = GoRouterState.of(context).pathParameters['jid'] ?? '';
@@ -94,12 +106,38 @@ class _ChatPageState extends State<ChatPage> {
                       child: Text('No messages yet. Say hello!'),
                     );
                   }
-                  return ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.all(8),
-                    itemCount: state.messages.length,
-                    itemBuilder: (_, i) =>
-                        _MessageBubble(message: state.messages[i]),
+                  return Column(
+                    children: [
+                      if (state.loadingOlder)
+                        const Padding(
+                          padding: EdgeInsets.all(8),
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      if (!state.hasMore && !state.loadingOlder)
+                        Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Text(
+                            'No more messages',
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      Expanded(
+                        child: ListView.builder(
+                          controller: _scrollController,
+                          padding: const EdgeInsets.all(8),
+                          itemCount: state.messages.length,
+                          itemBuilder: (_, i) =>
+                              _MessageBubble(message: state.messages[i]),
+                        ),
+                      ),
+                    ],
                   );
                 }
                 return const SizedBox.shrink();
@@ -158,6 +196,29 @@ class _MessageBubble extends StatelessWidget {
 
   const _MessageBubble({required this.message});
 
+  Widget _buildStatusIcon(BuildContext context) {
+    if (!message.isOutgoing) return const SizedBox.shrink();
+    switch (message.status) {
+      case MessageStatus.sending:
+        return SizedBox(
+          width: 14,
+          height: 14,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        );
+      case MessageStatus.sent:
+        return Icon(
+          Icons.check,
+          size: 14,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        );
+      case MessageStatus.failed:
+        return const Icon(Icons.error_outline, size: 14, color: Colors.red);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final alignment = message.isOutgoing
@@ -197,12 +258,20 @@ class _MessageBubble extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.only(top: 2, left: 8, right: 8),
-            child: Text(
-              _formatTime(message.timestamp),
-              style: TextStyle(
-                fontSize: 11,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildStatusIcon(context),
+                if (message.isOutgoing && message.status != MessageStatus.sent)
+                  const SizedBox(width: 4),
+                Text(
+                  _formatTime(message.timestamp),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

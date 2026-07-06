@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/di/injection.dart';
+import '../../data/datasources/local_message_datasource.dart';
 import '../blocs/auth/auth_bloc.dart';
 import '../blocs/auth/auth_event.dart';
 import '../blocs/auth/auth_state.dart';
@@ -96,6 +98,11 @@ class _LoginPageState extends State<LoginPage> {
                   TextButton(
                     onPressed: () => context.go('/register'),
                     child: const Text("Don't have an account? Register"),
+                  ),
+                  // TODO: Delete this to put the app in production
+                  TextButton(
+                    onPressed: () => getIt<LocalMessageDataSource>().clearDb(),
+                    child: const Text('Clear local data'),
                   ),
                 ],
               ),

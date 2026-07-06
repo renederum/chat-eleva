@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../domain/entities/message_entity.dart';
 import '../blocs/auth/auth_bloc.dart';
 import '../blocs/auth/auth_event.dart';
 import '../blocs/chat_list/chat_list_bloc.dart';
@@ -61,33 +62,43 @@ class _HomePageState extends State<HomePage> {
               separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (_, i) {
                 final conv = conversations[i];
-                return ListTile(
-                  leading: CircleAvatar(
-                    child: Text(
-                      (conv.contact.displayName ?? conv.contact.username)[0]
-                          .toUpperCase(),
+                  return ListTile(
+                    leading: CircleAvatar(
+                      child: Text(
+                        (conv.contact.displayName ?? conv.contact.username)[0]
+                            .toUpperCase(),
+                      ),
                     ),
-                  ),
-                  title: Text(conv.contact.displayName ?? conv.contact.username),
-                  subtitle: conv.lastMessage != null
-                      ? Text(
-                          conv.lastMessage!.body,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        )
-                      : null,
-                  trailing: conv.lastMessage != null
-                      ? Text(
-                          _formatTime(conv.lastMessage!.timestamp),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                        )
-                      : null,
-                  onTap: () => context.go('/chat/${conv.contact.jid}'),
-                );
+                    title: Text(conv.contact.displayName ?? conv.contact.username),
+                    subtitle: conv.lastMessage != null
+                        ? Text(
+                            conv.lastMessage!.body,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          )
+                        : null,
+                    trailing: conv.lastMessage != null
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (conv.lastMessage!.isOutgoing)
+                                _buildStatusIcon(
+                                    context, conv.lastMessage!.status),
+                              const SizedBox(width: 4),
+                              Text(
+                                _formatTime(conv.lastMessage!.timestamp),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          )
+                        : null,
+                    onTap: () => context.go('/chat/${conv.contact.jid}'),
+                  );
               },
             );
           }
@@ -95,6 +106,28 @@ class _HomePageState extends State<HomePage> {
         },
       ),
     );
+  }
+
+  Widget _buildStatusIcon(BuildContext context, MessageStatus status) {
+    switch (status) {
+      case MessageStatus.sending:
+        return SizedBox(
+          width: 12,
+          height: 12,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        );
+      case MessageStatus.sent:
+        return Icon(
+          Icons.check,
+          size: 12,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        );
+      case MessageStatus.failed:
+        return const Icon(Icons.error_outline, size: 12, color: Colors.red);
+    }
   }
 
   String _formatTime(DateTime dt) {
