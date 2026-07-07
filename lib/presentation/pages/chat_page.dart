@@ -199,14 +199,11 @@ class _MessageBubble extends StatelessWidget {
   Widget _buildStatusIcon(BuildContext context) {
     if (!message.isOutgoing) return const SizedBox.shrink();
     switch (message.status) {
-      case MessageStatus.sending:
-        return SizedBox(
-          width: 14,
-          height: 14,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+      case MessageStatus.pending:
+        return Icon(
+          Icons.access_time,
+          size: 14,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
         );
       case MessageStatus.sent:
         return Icon(
@@ -214,6 +211,14 @@ class _MessageBubble extends StatelessWidget {
           size: 14,
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         );
+      case MessageStatus.received:
+        return Icon(
+          Icons.done_all,
+          size: 14,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        );
+      case MessageStatus.read:
+        return const Icon(Icons.done_all, size: 14, color: Colors.blue);
       case MessageStatus.failed:
         return const Icon(Icons.error_outline, size: 14, color: Colors.red);
     }

@@ -64,6 +64,7 @@ class ChatListBloc extends Bloc<ChatListEvent, ChatListState> {
             username: c.partnerJid.split('@').first,
           ),
           lastMessage: c.lastMessage,
+          unreadCount: c.unreadCount,
         );
       }).toList(),
     ));

@@ -128,10 +128,106 @@ class XmppService {
         .cast<MessageStanza>();
   }
 
-  void sendMessage(String toJid, String text) {
+  Stream<Map<String, String>> get deliveryReceiptStream {
+    if (_connection == null) return const Stream.empty();
+    return _connection!.inStanzasStream
+        .where((s) => s is MessageStanza)
+        .cast<MessageStanza>()
+        .where((s) => _isDeliveryReceipt(s))
+        .map((s) => _parseReceipt(s));
+  }
+
+  Stream<Map<String, String>> get chatMarkerStream {
+    if (_connection == null) return const Stream.empty();
+    return _connection!.inStanzasStream
+        .where((s) => s is MessageStanza)
+        .cast<MessageStanza>()
+        .where((s) => _isChatMarker(s))
+        .map((s) => _parseMarker(s));
+  }
+
+  bool _isDeliveryReceipt(MessageStanza stanza) {
+    return stanza.children.any((child) {
+      final xmlns = child.getAttribute('xmlns')?.value;
+      return child.name == 'received' && xmlns == 'urn:xmpp:receipt';
+    });
+  }
+
+  bool _isChatMarker(MessageStanza stanza) {
+    return stanza.children.any((child) {
+      final xmlns = child.getAttribute('xmlns')?.value;
+      return child.name == 'displayed' && xmlns == 'urn:xmpp:chat-markers:0';
+    });
+  }
+
+  Map<String, String> _parseReceipt(MessageStanza stanza) {
+    final receipt = stanza.children.firstWhere(
+      (c) => c.name == 'received',
+    );
+    final id = receipt.getAttribute('id')?.value ?? '';
+    final fromJid = stanza.fromJid?.userAtDomain ?? '';
+    return {'stanzaId': id, 'fromJid': fromJid};
+  }
+
+  Map<String, String> _parseMarker(MessageStanza stanza) {
+    final marker = stanza.children.firstWhere(
+      (c) => c.name == 'displayed',
+    );
+    final id = marker.getAttribute('id')?.value ?? '';
+    final fromJid = stanza.fromJid?.userAtDomain ?? '';
+    return {'stanzaId': id, 'fromJid': fromJid};
+  }
+
+  void sendMessage(String toJid, String text, {String? stanzaId}) {
     if (_connection == null) return;
     final jid = Jid.fromFullJid(toJid);
-    MessageHandler.getInstance(_connection!).sendMessage(jid, text);
+    if (stanzaId != null) {
+      final stanza = MessageStanza(stanzaId, MessageStanzaType.CHAT);
+      stanza.toJid = jid;
+      stanza.fromJid = _connection!.fullJid;
+      stanza.body = text;
+      final request = XmppElement()
+        ..name = 'request'
+        ..addAttribute(XmppAttribute('xmlns', 'urn:xmpp:receipt'));
+      stanza.addChild(request);
+      _connection!.writeStanza(stanza);
+    } else {
+      MessageHandler.getInstance(_connection!).sendMessage(jid, text);
+    }
+  }
+
+  void sendDeliveryReceipt(String toJid, String stanzaId) {
+    if (_connection == null) return;
+    final jid = Jid.fromFullJid(toJid);
+    final receiptStanza = MessageStanza(
+      'receipt-${DateTime.now().millisecondsSinceEpoch}',
+      MessageStanzaType.CHAT,
+    );
+    receiptStanza.toJid = jid;
+    receiptStanza.fromJid = _connection!.fullJid;
+    final received = XmppElement()
+      ..name = 'received'
+      ..addAttribute(XmppAttribute('xmlns', 'urn:xmpp:receipt'))
+      ..addAttribute(XmppAttribute('id', stanzaId));
+    receiptStanza.addChild(received);
+    _connection!.writeStanza(receiptStanza);
+  }
+
+  void sendChatMarker(String toJid, String stanzaId, {String type = 'displayed'}) {
+    if (_connection == null) return;
+    final jid = Jid.fromFullJid(toJid);
+    final markerStanza = MessageStanza(
+      'marker-${DateTime.now().millisecondsSinceEpoch}',
+      MessageStanzaType.CHAT,
+    );
+    markerStanza.toJid = jid;
+    markerStanza.fromJid = _connection!.fullJid;
+    final marker = XmppElement()
+      ..name = type
+      ..addAttribute(XmppAttribute('xmlns', 'urn:xmpp:chat-markers:0'))
+      ..addAttribute(XmppAttribute('id', stanzaId));
+    markerStanza.addChild(marker);
+    _connection!.writeStanza(markerStanza);
   }
 
   bool get isMamAvailable {

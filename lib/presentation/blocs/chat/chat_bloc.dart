@@ -41,6 +41,13 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       );
       final hasMore = messages.length >= _pageSize;
       emit(ChatLoaded(messages: messages, contactJid: _contactJid, hasMore: hasMore));
+
+      final incoming = messages.where((m) => !m.isOutgoing && m.stanzaId != null);
+      for (final msg in incoming) {
+        _chatRepository.markMessagesAsRead(_contactJid, msg.stanzaId!);
+      }
+      await _chatRepository.markConversationAsRead(_contactJid);
+
       _messageSub?.cancel();
       _messageSub = _chatRepository.messageStream.listen((message) {
         if (message.fromJid == _contactJid || message.toJid == _contactJid) {
@@ -84,12 +91,39 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     Emitter<ChatState> emit,
   ) async {
     if (state is! ChatLoaded) return;
+    final loaded = state as ChatLoaded;
+
+    final tempId = '${DateTime.now().millisecondsSinceEpoch}_pending';
+    final pendingMsg = MessageEntity(
+      id: tempId,
+      fromJid: '',
+      toJid: _contactJid,
+      body: event.text,
+      timestamp: DateTime.now(),
+      isOutgoing: true,
+      status: MessageStatus.pending,
+    );
+    emit(ChatLoaded(
+      messages: [...loaded.messages, pendingMsg],
+      contactJid: _contactJid,
+      hasMore: loaded.hasMore,
+    ));
+
     final result = await _chatRepository.sendMessage(
       toJid: _contactJid,
       body: event.text,
+      messageId: tempId,
     );
     result.fold(
-      (failure) => emit(ChatFailure(failure.message)),
+      (failure) {
+        final current = state as ChatLoaded;
+        emit(ChatLoaded(
+          messages: current.messages.where((m) => m.id != tempId).toList(),
+          contactJid: _contactJid,
+          hasMore: current.hasMore,
+        ));
+        emit(ChatFailure(failure.message));
+      },
       (_) {},
     );
   }
@@ -107,6 +141,11 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
   ) {
     if (state is ChatLoaded) {
       final loaded = state as ChatLoaded;
+
+      if (!event.message.isOutgoing && event.message.stanzaId != null) {
+        _chatRepository.markMessagesAsRead(_contactJid, event.message.stanzaId!);
+      }
+
       final existingIndex = loaded.messages.indexWhere(
         (m) => m.id == event.message.id,
       );

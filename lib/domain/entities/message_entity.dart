@@ -1,6 +1,6 @@
 import 'package:equatable/equatable.dart';
 
-enum MessageStatus { sending, sent, failed }
+enum MessageStatus { pending, sent, received, read, failed }
 
 class MessageEntity extends Equatable {
   final String id;

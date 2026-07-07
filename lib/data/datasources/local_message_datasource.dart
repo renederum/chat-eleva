@@ -104,13 +104,56 @@ class LocalMessageDataSource {
     return rows.map((r) => MessageModel.fromMap(r)).toList();
   }
 
+  Future<MessageModel?> getMessageByStanzaId(String stanzaId) async {
+    final db = await database;
+    final rows = await db.query(
+      'messages',
+      where: 'stanzaId = ?',
+      whereArgs: [stanzaId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return MessageModel.fromMap(rows.first);
+  }
+
   Future<List<MessageModel>> getFailedMessages() async {
     final db = await database;
     final rows = await db.query(
       'messages',
       where: 'status IN (?, ?) AND isOutgoing = 1',
-      whereArgs: ['sending', 'failed'],
+      whereArgs: ['pending', 'failed'],
     );
     return rows.map((r) => MessageModel.fromMap(r)).toList();
+  }
+
+  Future<int> getUnreadCount(String partnerJid) async {
+    final db = await database;
+    final result = await db.rawQuery(
+      'SELECT COUNT(*) AS cnt FROM messages WHERE partnerJid = ? AND isOutgoing = 0 AND status = ?',
+      [partnerJid, 'sent'],
+    );
+    return Sqflite.firstIntValue(result) ?? 0;
+  }
+
+  Future<Map<String, int>> getAllUnreadCounts() async {
+    final db = await database;
+    final rows = await db.rawQuery(
+      'SELECT partnerJid, COUNT(*) AS cnt FROM messages WHERE isOutgoing = 0 AND status = ? GROUP BY partnerJid',
+      ['sent'],
+    );
+    return {
+      for (final row in rows)
+        row['partnerJid'] as String: (row['cnt'] as num).toInt(),
+    };
+  }
+
+  Future<void> markIncomingAsRead(String partnerJid) async {
+    final db = await database;
+    await db.update(
+      'messages',
+      {'status': 'read'},
+      where: 'partnerJid = ? AND isOutgoing = 0 AND status = ?',
+      whereArgs: [partnerJid, 'sent'],
+    );
   }
 }

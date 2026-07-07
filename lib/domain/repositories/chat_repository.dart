@@ -9,6 +9,7 @@ abstract class ChatRepository {
   Future<Either<Failure, MessageEntity>> sendMessage({
     required String toJid,
     required String body,
+    String? messageId,
   });
 
   Stream<MessageEntity> get messageStream;
@@ -24,14 +25,20 @@ abstract class ChatRepository {
   Future<void> retryFailedMessages();
 
   Future<void> syncHistoryForContact(String jid);
+
+  Future<void> markMessagesAsRead(String contactJid, String stanzaId);
+
+  Future<void> markConversationAsRead(String contactJid);
 }
 
 class ConversationData {
   final String partnerJid;
   final MessageEntity lastMessage;
+  final int unreadCount;
 
   const ConversationData({
     required this.partnerJid,
     required this.lastMessage,
+    this.unreadCount = 0,
   });
 }

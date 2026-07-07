@@ -45,6 +45,12 @@ void main() {
         when(
           () => mockChatRepository.getMessagesForContact(any()),
         ).thenAnswer((_) async => []);
+        when(
+          () => mockChatRepository.markMessagesAsRead(any(), any()),
+        ).thenAnswer((_) async {});
+        when(
+          () => mockChatRepository.markConversationAsRead(any()),
+        ).thenAnswer((_) async {});
       },
       build: () => ChatBloc(mockChatRepository),
       act: (bloc) => bloc.add(

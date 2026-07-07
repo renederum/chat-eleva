@@ -6,11 +6,16 @@ import '../../../domain/entities/message_entity.dart';
 class Conversation extends Equatable {
   final ContactEntity contact;
   final MessageEntity? lastMessage;
+  final int unreadCount;
 
-  const Conversation({required this.contact, this.lastMessage});
+  const Conversation({
+    required this.contact,
+    this.lastMessage,
+    this.unreadCount = 0,
+  });
 
   @override
-  List<Object?> get props => [contact, lastMessage];
+  List<Object?> get props => [contact, lastMessage, unreadCount];
 }
 
 abstract class ChatListState extends Equatable {

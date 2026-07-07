@@ -63,13 +63,24 @@ class _HomePageState extends State<HomePage> {
               itemBuilder: (_, i) {
                 final conv = conversations[i];
                   return ListTile(
-                    leading: CircleAvatar(
-                      child: Text(
-                        (conv.contact.displayName ?? conv.contact.username)[0]
-                            .toUpperCase(),
+                    leading: Badge(
+                      isLabelVisible: conv.unreadCount > 0,
+                      label: Text('${conv.unreadCount}'),
+                      child: CircleAvatar(
+                        child: Text(
+                          (conv.contact.displayName ?? conv.contact.username)[0]
+                              .toUpperCase(),
+                        ),
                       ),
                     ),
-                    title: Text(conv.contact.displayName ?? conv.contact.username),
+                    title: Text(
+                      conv.contact.displayName ?? conv.contact.username,
+                      style: TextStyle(
+                        fontWeight: conv.unreadCount > 0
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
+                    ),
                     subtitle: conv.lastMessage != null
                         ? Text(
                             conv.lastMessage!.body,
@@ -110,14 +121,11 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildStatusIcon(BuildContext context, MessageStatus status) {
     switch (status) {
-      case MessageStatus.sending:
-        return SizedBox(
-          width: 12,
-          height: 12,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+      case MessageStatus.pending:
+        return Icon(
+          Icons.access_time,
+          size: 12,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
         );
       case MessageStatus.sent:
         return Icon(
@@ -125,6 +133,14 @@ class _HomePageState extends State<HomePage> {
           size: 12,
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         );
+      case MessageStatus.received:
+        return Icon(
+          Icons.done_all,
+          size: 12,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        );
+      case MessageStatus.read:
+        return const Icon(Icons.done_all, size: 12, color: Colors.blue);
       case MessageStatus.failed:
         return const Icon(Icons.error_outline, size: 12, color: Colors.red);
     }

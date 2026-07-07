@@ -20,6 +20,8 @@ class ChatRepositoryImpl implements ChatRepository {
       StreamController<MessageEntity>.broadcast();
   StreamSubscription<MessageStanza>? _incomingSub;
   StreamSubscription<MessageEntity>? _mamSub;
+  StreamSubscription<Map<String, String>>? _receiptSub;
+  StreamSubscription<Map<String, String>>? _markerSub;
 
   ChatRepositoryImpl(
     this._xmppService,
@@ -27,6 +29,8 @@ class ChatRepositoryImpl implements ChatRepository {
     this._mamSyncService,
   ) {
     _incomingSub = _xmppService.messageStream.listen(_onIncomingMessage);
+    _receiptSub = _xmppService.deliveryReceiptStream.listen(_onDeliveryReceipt);
+    _markerSub = _xmppService.chatMarkerStream.listen(_onChatMarker);
   }
 
   void startMamSync() {
@@ -43,6 +47,10 @@ class ChatRepositoryImpl implements ChatRepository {
     final isOutgoing = from == currentJid;
     if (isOutgoing) return;
     final stanzaId = stanza.id;
+
+    if (stanzaId != null) {
+      _xmppService.sendDeliveryReceipt(from, stanzaId);
+    }
 
     final message = MessageEntity(
       id: stanzaId ?? DateTime.now().millisecondsSinceEpoch.toString(),
@@ -62,33 +70,53 @@ class ChatRepositoryImpl implements ChatRepository {
     _messageController.add(message);
   }
 
+  Future<void> _onDeliveryReceipt(Map<String, String> data) async {
+    final stanzaId = data['stanzaId'] ?? '';
+    if (stanzaId.isEmpty) return;
+    final model = await _localDataSource.getMessageByStanzaId(stanzaId);
+    if (model == null) return;
+    await _localDataSource.updateMessageStatus(model.id, 'received');
+    final updated = model.toEntity().copyWith(status: MessageStatus.received);
+    _messageController.add(updated);
+  }
+
+  Future<void> _onChatMarker(Map<String, String> data) async {
+    final stanzaId = data['stanzaId'] ?? '';
+    if (stanzaId.isEmpty) return;
+    final model = await _localDataSource.getMessageByStanzaId(stanzaId);
+    if (model == null) return;
+    await _localDataSource.updateMessageStatus(model.id, 'read');
+    final updated = model.toEntity().copyWith(status: MessageStatus.read);
+    _messageController.add(updated);
+  }
+
   @override
   Future<Either<Failure, MessageEntity>> sendMessage({
     required String toJid,
     required String body,
+    String? messageId,
   }) async {
     try {
       final currentJid = _xmppService.currentUserJid ?? '';
-      final id = DateTime.now().millisecondsSinceEpoch.toString() +
+      final id = messageId ?? DateTime.now().millisecondsSinceEpoch.toString() +
           Random().nextInt(9999).toString();
 
       final message = MessageEntity(
         id: id,
+        stanzaId: id,
         fromJid: currentJid,
         toJid: toJid,
         body: body,
         timestamp: DateTime.now(),
         isOutgoing: true,
-        status: MessageStatus.sending,
+        status: MessageStatus.pending,
       );
 
       final model = MessageModel.fromEntity(message, toJid);
       await _localDataSource.insertMessage(model);
 
-      _messageController.add(message);
-
       try {
-        _xmppService.sendMessage(toJid, body);
+        _xmppService.sendMessage(toJid, body, stanzaId: id);
         await _localDataSource.updateMessageStatus(id, 'sent');
         final updated = message.copyWith(status: MessageStatus.sent);
         _messageController.add(updated);
@@ -125,11 +153,13 @@ class ChatRepositoryImpl implements ChatRepository {
   @override
   Future<List<ConversationData>> getConversations() async {
     final models = await _localDataSource.getConversations();
+    final unreadCounts = await _localDataSource.getAllUnreadCounts();
     return models.map((m) {
       final entity = m.toEntity();
       return ConversationData(
         partnerJid: m.partnerJid,
         lastMessage: entity,
+        unreadCount: unreadCounts[m.partnerJid] ?? 0,
       );
     }).toList();
   }
@@ -140,7 +170,7 @@ class ChatRepositoryImpl implements ChatRepository {
     for (final model in failed) {
       final entity = model.toEntity();
       try {
-        _xmppService.sendMessage(model.partnerJid, entity.body);
+        _xmppService.sendMessage(model.partnerJid, entity.body, stanzaId: entity.stanzaId);
         await _localDataSource.updateMessageStatus(model.id, 'sent');
         final updated = entity.copyWith(status: MessageStatus.sent);
         _messageController.add(updated);
@@ -159,9 +189,31 @@ class ChatRepositoryImpl implements ChatRepository {
     await _mamSyncService.syncOlderMessages(jid: jid, beforeId: beforeId);
   }
 
+  @override
+  Future<void> markMessagesAsRead(String contactJid, String stanzaId) async {
+    _xmppService.sendChatMarker(contactJid, stanzaId);
+  }
+
+  @override
+  Future<void> markConversationAsRead(String contactJid) async {
+    await _localDataSource.markIncomingAsRead(contactJid);
+    final messages = await _localDataSource.getMessagesForContact(
+      contactJid,
+      limit: 50,
+    );
+    for (final model in messages) {
+      if (model.isOutgoing == 0 && model.status == 'read') {
+        final entity = model.toEntity();
+        _messageController.add(entity);
+      }
+    }
+  }
+
   void dispose() {
     _incomingSub?.cancel();
     _mamSub?.cancel();
+    _receiptSub?.cancel();
+    _markerSub?.cancel();
     _messageController.close();
   }
 }
